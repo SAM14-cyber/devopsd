@@ -1,0 +1,198 @@
+🧪 EXPERIMENT 7 – Kubernetes Deployment and Service for Python App from Docker Hub
+🎯 Objective
+To deploy a Python Flask web app from Docker Hub to a Kubernetes cluster (Minikube) using a Deployment and a NodePort Service.
+
+🔹 Step 1: Downloads & Setup
+✅ Requirements
+
+
+Docker Desktop (must be running and switched to Linux containers)
+
+
+Minikube and kubectl (already installed from Ex 6)
+
+
+Internet connection for pulling images
+
+
+Verify installations:
+docker --version
+kubectl version --client
+minikube version
+
+Start Minikube:
+minikube start --driver=docker
+kubectl get nodes
+
+✅ You should see:
+minikube   Ready   control-plane
+
+🔹 Step 2: Create Flask Web App (Python)
+Create a new folder (for example, C:\Users\samth\flask_k8s)
+Inside that folder, create the following files:
+
+🧾 app.py
+from flask import Flask, render_template
+
+app = Flask(__name__)
+
+@app.route('/')
+def home():
+    return render_template('index.html')
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
+
+
+🧾 templates/index.html
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>My Kubernetes Flask App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f0f8ff;
+        }
+        h1 {
+            color: #0267ff;
+        }
+        p {
+            font-size: 18px;
+            color: #555;
+        }
+        .box {
+            margin: 50px auto;
+            padding: 20px;
+            border: 2px solid #6ba3f7;
+            width: 50%;
+            border-radius: 10px;
+            background-color: #e0f7fa;
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>Welcome to My Flask App!</h1>
+        <p>This is running in Kubernetes via Minikube.</p>
+    </div>
+</body>
+</html>
+
+
+🧾 requirements.txt
+flask
+
+
+🧾 Dockerfile
+FROM python:3.9-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app.py .
+COPY templates/ ./templates/
+EXPOSE 5000
+CMD ["python", "app.py"]
+
+
+🔹 Step 3: Build and Push Docker Image
+Login to Docker Hub:
+docker login
+
+Build the image:
+docker build -t <your-dockerhub-username>/flaskimage:1.0 .
+
+Example:
+docker build -t samth123/flaskimage:1.0 .
+
+Run locally to test:
+docker run -p 5000:5000 samth123/flaskimage:1.0
+
+Visit 👉 http://localhost:5000 to check your app.
+Push to Docker Hub:
+docker push samth123/flaskimage:1.0
+
+
+🔹 Step 4: Create Kubernetes Deployment
+Create a new file named python-deployment.yaml:
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: python-web-deployment
+  labels:
+    app: python-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: python-web
+  template:
+    metadata:
+      labels:
+        app: python-web
+    spec:
+      containers:
+        - name: python-web
+          image: samth123/flaskimage:1.0   # <-- your Docker Hub image
+          ports:
+            - containerPort: 5000
+
+Apply the deployment:
+kubectl apply -f python-deployment.yaml
+
+Check status:
+kubectl get deployments
+kubectl get pods
+kubectl describe deployment python-web-deployment
+
+✅ You’ll see 2 Pods running for your Flask app.
+
+🔹 Step 5: Expose as a Service
+Create python-service.yaml:
+apiVersion: v1
+kind: Service
+metadata:
+  name: python-web-service
+spec:
+  type: NodePort
+  selector:
+    app: python-web
+  ports:
+    - protocol: TCP
+      port: 5000
+      targetPort: 5000
+
+Apply the service:
+kubectl apply -f python-service.yaml
+
+Check service:
+kubectl get svc
+
+Expected output:
+NAME                 TYPE       CLUSTER-IP     EXTERNAL-IP   PORT(S)          AGE
+python-web-service   NodePort   10.102.34.15   <none>        5000:31245/TCP   10s
+
+
+🔹 Step 6: Access the Web App
+Get the Minikube service URL:
+minikube service python-web-service --url
+
+You’ll see something like:
+http://127.0.0.1:51983
+
+👉 Open that URL in your browser —
+You’ll see your Flask app’s welcome page served by Kubernetes.
+
+🔹 Step 7: Cleanup
+kubectl delete deployment python-web-deployment
+kubectl delete svc python-web-service
+minikube stop
+minikube delete
+
+
+✅ Result
+Thus, the Python Flask app was successfully built, pushed to Docker Hub, deployed on a Kubernetes cluster via Minikube, exposed as a NodePort service, and accessed from a browser.
+
+Would you like me to make a ready-to-submit .docx or PDF lab report (same format as Ex6 — Aim, Tools, Procedure, Output, Result) for this experiment now?
